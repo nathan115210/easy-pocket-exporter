@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Compiled Chrome extension JS outputs (rebuilt via `npm run build`)
+exporters/**/*.js
+
+# Personal exported JSONs & local bookmark database (contains xsec_token / private bookmarks)
+data/
+skills/learn-bookmarks/data/
+source.json
+content.json
+rednote-favorites-*.json
+/report/
+/report/index.html
+.learn-bookmarks/
+.env
+.env.*
+!.env.example
+*.tmp
+*.bak
+*.log
+
+# OS files
+.DS_Store

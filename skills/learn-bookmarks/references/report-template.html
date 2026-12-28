@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>学习简报 · AI Agent 工作流（Grid + Modal 模板示例）</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+
+      --bg-light: #f6f6f3;
+      --bg-dark: #141413;
+      --surface-light: #ffffff;
+      --surface-dark: #1d1d1b;
+      --surface-subtle-light: #f1f0eb;
+      --surface-subtle-dark: #252522;
+      --border-light: rgba(24, 24, 22, 0.1);
+      --border-dark: rgba(245, 245, 240, 0.12);
+      --text-light: #1b1b18;
+      --text-dark: #f1f0ea;
+      --muted-light: #63625c;
+      --muted-dark: #a6a49a;
+      --accent-light: #d92b4b;
+      --accent-dark: #ff6b81;
+      --ok-light: #16794c;
+      --ok-dark: #4ad295;
+      --ok-soft-light: rgba(22, 121, 76, 0.09);
+      --ok-soft-dark: rgba(74, 210, 149, 0.14);
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-subtle: var(--surface-subtle-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent: var(--accent-light);
+      --ok: var(--ok-light);
+      --ok-soft: var(--ok-soft-light);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-subtle: var(--surface-subtle-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --accent: var(--accent-dark);
+        --ok: var(--ok-dark);
+        --ok-soft: var(--ok-soft-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-subtle: light-dark(var(--surface-subtle-light), var(--surface-subtle-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --ok: light-dark(var(--ok-light), var(--ok-dark));
+        --ok-soft: light-dark(var(--ok-soft-light), var(--ok-soft-dark));
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+      line-height: 1.65;
+      accent-color: var(--accent);
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 24px 64px;
+    }
+
+    header.report-header {
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 6px;
+    }
+
+    h1 {
+      font-size: 24px;
+      line-height: 1.3;
+      margin: 0 0 10px;
+    }
+
+    .summary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .pill.ok {
+      background: var(--ok-soft);
+      border-color: transparent;
+      color: var(--ok);
+    }
+
+    /* Category Filter Bar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .filter-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .filter-btn:hover {
+      color: var(--text);
+      border-color: var(--text);
+    }
+
+    .filter-btn[aria-pressed="true"] {
+      background: var(--text);
+      border-color: var(--text);
+      color: var(--bg);
+      font-weight: 600;
+    }
+
+    /* Card Grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 18px;
+    }
+
+    article.note-card[hidden] {
+      display: none;
+    }
+
+    article.note-card {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      transition: opacity 0.16s ease;
+    }
+
+    article.note-card.is-completed {
+      opacity: 0.62;
+    }
+
+    article.note-card.is-completed .note-title {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .card-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .meta-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .source-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .source-link:hover { opacity: 0.9; }
+
+    .note-title {
+      font-size: 18px;
+      line-height: 1.35;
+      margin: 0 0 12px;
+    }
+
+    .tldr {
+      background: var(--surface-subtle);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin: 0 0 16px;
+      font-size: 13.5px;
+      flex: 1;
+    }
+
+    .tldr strong { color: var(--accent); }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .completed-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .completed-toggle input {
+      inline-size: 16px;
+      block-size: 16px;
+      margin: 0;
+      accent-color: var(--ok);
+      cursor: pointer;
+    }
+
+    .completed-toggle input:checked + span {
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    .read-more-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .read-more-btn:hover {
+      border-color: var(--text);
+    }
+
+    /* Native Modal Dialog */
+    dialog.note-modal {
+      width: min(760px, calc(100vw - 32px));
+      max-height: calc(100dvh - 48px);
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    dialog.note-modal:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog.note-modal::backdrop {
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(3px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    .modal-shell {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - 48px);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .modal-header-main {
+      min-width: 0;
+    }
+
+    .modal-title {
+      font-size: 19px;
+      line-height: 1.35;
+      margin: 8px 0 0;
+    }
+
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .modal-close-btn {
+      appearance: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      padding: 18px 22px 24px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      margin: 16px 0 8px;
+    }
+
+    ol.key-points {
+      margin: 0 0 18px;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 10px;
+      font-size: 14px;
+    }
+
+    ol.key-points > li {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .point-head {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .point-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .point-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .point-time {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .point-desc {
+      margin: 0 0 6px;
+      font-size: 13.5px;
+      color: var(--text);
+    }
+
+    .point-sublist {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .point-sublist li { margin-bottom: 3px; }
+    .point-sublist strong { color: var(--text); }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9em;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .practice-box {
+      background: var(--ok-soft);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 14px 0 16px;
+    }
+
+    .practice-box .section-label {
+      margin-top: 0;
+      color: var(--ok);
+    }
+
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .task-item input {
+      margin-top: 4px;
+      inline-size: 16px;
+      block-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .task-item input:checked + span {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    details {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      margin-top: 12px;
+    }
+
+    summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    summary::-webkit-details-marker { display: none; }
+
+    summary::before {
+      content: "▸";
+      display: inline-block;
+      font-size: 12px;
+    }
+
+    details[open] > summary::before {
+      transform: rotate(90deg);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      summary::before {
+        transition: transform 0.16s ease;
+      }
+    }
+
+    .detail-body {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    pre.prompt-block {
+      margin: 8px 0 0;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body data-report-id="2026-12-28-ai-workflow-grid-demo">
+  <main class="container">
+    <header class="report-header">
+      <p class="eyebrow">Learn Bookmarks · 主题精读简报</p>
+      <h1>AI Agent 工作流搭建（Grid + Modal 示例）</h1>
+      <div class="summary-bar">
+        <span class="pill">主题：ai-workflow</span>
+        <span class="pill">日期：2026-12-28</span>
+        <span class="pill ok">本批展示：3 张卡片（第 1 张为实测完整数据）</span>
+      </div>
+    </header>
+
+    <div class="filter-bar" id="categoryFilterBar" role="group" aria-label="按分类筛选"></div>
+
+    <section class="cards-grid" aria-label="笔记卡片列表">
+      <!-- Card 1 (Real data) -->
+      <article class="note-card" data-card-id="note-1" data-category="ai-workflow">
+        <div class="card-top">
+          <div class="meta-tags">
+            <span class="pill">ai-workflow</span>
+          </div>
+          <a class="source-link" href="https://www.xiaohongshu.com/explore/6b156708000000000f028f43?xsec_token=ABQD1mmkC7MlQ9taYCce5IuBnzAFqb3e8hYmK6Mc6tF3g%3D" target="_blank" rel="noopener noreferrer">查看原帖 ↗</a>
+        </div>
+
+        <h2 class="note-title">1. 怎样把AI用到强得离谱，拉开差距🔥</h2>
+
+        <p class="tldr">
+          <strong>一句话结论：</strong>把 AI 当新人带，围绕「任务简报、持久化记忆、Skill、Eval 评测、品味标准、并行多 Agent、定时运行」7 步搭体系，最后用一段总提示词让 Agent 反向采访你并自动建好目录。
+        </p>
+
+        <div class="card-footer">
+          <label class="completed-toggle">
+            <input type="checkbox" data-completed-card="note-1">
+            <span>Completed</span>
+          </label>
+          <button type="button" class="read-more-btn" data-open-modal="tpl-note-1">Read more</button>
+        </div>
+      </article>
+
+      <!-- Card 2 (Demo placeholder) -->
+      <article class="note-card" data-card-id="note-2" data-category="ai-workflow">
+        <div class="card-top">
+          <div class="meta-tags">
+            <span class="pill">ai-workflow</span>
+          </div>
+          <a class="source-link" href="https://www.xiaohongshu.com/explore/6b167bdf000000000901c878?xsec_token=ABEJyH2pp2BzHXFyYn_TGs0YOZTmps2BMnysrTPHwkReo%3D" target="_blank" rel="noopener noreferrer">查看原帖 ↗</a>
+        </div>
+
+        <h2 class="note-title">2. 土豆姐强推的提示词，亲测好用</h2>
+
+        <p class="tldr">
+          <strong>一句话结论：</strong>（演示占位卡片）点击 Read more 体验弹窗结构，实际生成报告时会填入该图文笔记的完整文案、配图提炼与提示词模板。
+        </p>
+
+        <div class="card-footer">
+          <label class="completed-toggle">
+            <input type="checkbox" data-completed-card="note-2">
+            <span>Completed</span>
+          </label>
+          <button type="button" class="read-more-btn" data-open-modal="tpl-note-2">Read more</button>
+        </div>
+      </article>
+
+      <!-- Card 3 (Demo placeholder) -->
+      <article class="note-card" data-card-id="note-3" data-category="design-system">
+        <div class="card-top">
+          <div class="meta-tags">
+            <span class="pill">design-system</span>
+          </div>
+          <a class="source-link" href="https://www.xiaohongshu.com/explore/69ab867100000000150392f3?xsec_token=ABVrH7lhuqrvbhAf4OSPIuo0Eu2Up72AK3XKlNVscv0bI%3D" target="_blank" rel="noopener noreferrer">查看原帖 ↗</a>
+        </div>
+
+        <h2 class="note-title">3. 怎么让AI真的用上design system？</h2>
+
+        <p class="tldr">
+          <strong>一句话结论：</strong>（演示占位卡片）展示多分类筛选效果；实际精读后点击 Read more 即可查看组件约束、Token 接入与上手任务。
+        </p>
+
+        <div class="card-footer">
+          <label class="completed-toggle">
+            <input type="checkbox" data-completed-card="note-3">
+            <span>Completed</span>
+          </label>
+          <button type="button" class="read-more-btn" data-open-modal="tpl-note-3">Read more</button>
+        </div>
+      </article>
+    </section>
+
+    <footer>
+      由 <code>learn-bookmarks</code> 生成 · 点击 <code>Read more</code> 查看完整拆解，按 <code>Esc</code> 或点击空白处关闭弹窗
+    </footer>
+  </main>
+
+  <!-- Shared Modal Dialog -->
+  <dialog id="noteModal" class="note-modal" closedby="any" aria-labelledby="modalTitle">
+    <div class="modal-shell">
+      <div class="modal-header">
+        <div class="modal-header-main">
+          <div class="meta-tags" id="modalMeta"></div>
+          <h2 class="modal-title" id="modalTitle"></h2>
+        </div>
+        <div class="modal-actions">
+          <a class="source-link" id="modalSourceLink" href="#" target="_blank" rel="noopener noreferrer">查看原帖 ↗</a>
+          <button type="button" class="modal-close-btn" id="modalCloseBtn" aria-label="关闭弹窗">×</button>
+        </div>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </dialog>
+
+  <!-- Full Modal Contents (Templates) -->
+  <template id="tpl-note-1"
+    data-title="1. 怎样把AI用到强得离谱，拉开差距🔥"
+    data-url="https://www.xiaohongshu.com/explore/6b156708000000000f028f43?xsec_token=ABQD1mmkC7MlQ9taYCce5IuBnzAFqb3e8hYmK6Mc6tF3g%3D"
+    data-meta="ai-workflow">
+    <p class="tldr">
+      <strong>一句话结论：</strong>把 AI 当新人带，围绕「任务简报、持久化记忆、Skill、Eval 评测、品味标准、并行多 Agent、定时运行」7 步搭体系，最后用一段总提示词让 Agent 反向采访你并自动建好目录。
+    </p>
+
+    <div class="section-label">核心要点（7 步实操拆解）</div>
+    <ol class="key-points">
+      <li>
+        <div class="point-head">
+          <span class="point-num">1</span>
+          <span class="point-title">像带新人一样交代任务：先写结构化任务简报</span>
+          <span class="point-time">00:25–00:51</span>
+        </div>
+        <p class="point-desc">不要一句话丢需求，用固定 5 段结构交代清楚，减少后续返工：</p>
+        <ul class="point-sublist">
+          <li><strong>目标</strong>：要解决什么问题、最终给谁看。</li>
+          <li><strong>背景</strong>：明确指定要读哪些文件/数据（如 <code>projects/fundraise.md</code>、<code>updates/</code>、<code>metrics/overview.csv</code>）。</li>
+          <li><strong>完成标准</strong>：交付物格式与字数限制。</li>
+          <li><strong>边界</strong>：禁止编造数据、明确日期口径等硬约束。</li>
+          <li><strong>澄清与挑刺</strong>：文件缺失或冲突时必须先提问；动手前让 Agent 主动「唱反调」挑计划漏洞。</li>
+        </ul>
+      </li>
+      <li>
+        <div class="point-head">
+          <span class="point-num">2</span>
+          <span class="point-title">给它一块持久化记忆（<code>brain/</code> 目录）</span>
+          <span class="point-time">01:05–01:35</span>
+        </div>
+        <p class="point-desc">避免每次新对话从头介绍自己和项目，把长期上下文按职责拆成文件，并在每次任务收尾把新学到的事实写回：</p>
+        <ul class="point-sublist">
+          <li><code>AGENTS.md</code>：读写规则（开工前先读核心文件、绝不覆写删除、新事实必须带日期）。</li>
+          <li><code>me.md</code> / <code>voice.md</code>：个人背景与决策方式；写作风格（附喜欢的正例和讨厌的反例）。</li>
+          <li><code>facts.md</code> / <code>decisions.md</code>：内部真实事实与对外口径区分；历史决策的时间与理由。</li>
+          <li><code>people/</code> / <code>projects/</code>：每个协作者一页、每个项目一页（目标、现状、已试过的方案）。</li>
+        </ul>
+      </li>
+      <li>
+        <div class="point-head">
+          <span class="point-num">3</span>
+          <span class="point-title">重复的活写成 Skill：先做一遍，再留下做法</span>
+          <span class="point-time">01:50–02:20</span>
+        </div>
+        <p class="point-desc">不要凭空写 Skill——先和 Agent 一起完整跑通一次，再沉淀到 <code>skills/&lt;name&gt;/SKILL.md</code>，必须写全 4 项：</p>
+        <ul class="point-sublist">
+          <li><strong>触发时机</strong>（什么时候用）与<strong>按顺序执行的步骤</strong>。</li>
+          <li><strong>完成前检查项</strong>（宣布完成前必须跑的验证）。</li>
+          <li><strong>纠错记录</strong>：把这次合作中你纠正过的每一个错误都写进去，防止下次再犯。</li>
+        </ul>
+      </li>
+      <li>
+        <div class="point-head">
+          <span class="point-num">4</span>
+          <span class="point-title">建立可重复评测（Eval / <code>grader.md</code>）</span>
+          <span class="point-time">02:28–02:50</span>
+        </div>
+        <p class="point-desc">用可量化、可复跑的标准替代“凭感觉好不好”：</p>
+        <ul class="point-sublist">
+          <li>基于测试用例与高频失败原因，制定 <strong>3–6 条明确评分项</strong>，每项只允许输出 <code>PASS</code> 或 <code>FAIL</code> 并给理由。</li>
+          <li><strong>客观项用程序检查，主观项用独立模型评分</strong>（避免既当运动员又当裁判）。</li>
+          <li>抽 <strong>10 个历史结果</strong>人工打分，对照 AI 评分差异校准标准。</li>
+        </ul>
+      </li>
+      <li>
+        <div class="point-head">
+          <span class="point-num">5</span>
+          <span class="point-title">把品味写下来（<code>taste.md</code>）</span>
+          <span class="point-time">03:05–03:20</span>
+        </div>
+        <p class="point-desc">用具体的“喜欢与否决理由”定义个人标准，而不是泛泛地说“写专业一点”：</p>
+        <ul class="point-sublist">
+          <li><strong>一定写 / 喜欢</strong>：先给结论与数据、直接给出下一步行动。</li>
+          <li><strong>一定不写 / 否决</strong>：客套寒暄、堆砌形容词、冗长无意义的背景铺垫。</li>
+        </ul>
+      </li>
+      <li>
+        <div class="point-head">
+          <span class="point-num">6</span>
+          <span class="point-title">并行跑多个 Agent（隔离执行 + 分层汇总）</span>
+          <span class="point-time">03:45–04:05</span>
+        </div>
+        <p class="point-desc">把独立子任务拆成多份简报（<code>briefs/</code>）并分配各自隔离目录（<code>work/weekly/</code>、<code>work/feedback/</code>、<code>work/docs/</code>）并行跑；用<strong>不同模型的 Reviewer Agent</strong> 按评测标准打分，最后由 Manager Agent 汇总成一份 <code>work/manager-summary.md</code>，人只需要审这一份。</p>
+      </li>
+      <li>
+        <div class="point-head">
+          <span class="point-num">7</span>
+          <span class="point-title">接工具、排日程：从按需响应变成定时运行</span>
+          <span class="point-time">04:16–04:25</span>
+        </div>
+        <p class="point-desc">接入只读外部数据源（邮件、日历等），用定时任务自动产出：例如<strong>只起草不自动发送的晨报</strong> + <strong>每晚复盘摘要</strong>，把高频信息收集自动化同时保留人工发送把关。</p>
+      </li>
+    </ol>
+
+    <div class="practice-box">
+      <div class="section-label">动手任务（约 20 分钟）</div>
+      <label class="task-item">
+        <input type="checkbox" data-task-id="note-1-task-1">
+        <span>挑你本周最重复的 1 个 AI 任务，写一份 5 行任务简报并补上 3 条 <code>PASS/FAIL</code> 检查标准，跑一次验证效果。</span>
+      </label>
+    </div>
+
+    <details>
+      <summary>展开原文细节与「一键反向搭建」总提示词</summary>
+      <div class="detail-body">
+        <p><strong>原文文案：</strong>全靠这套工作流，400万人看过的硅谷实操方法。七个步骤搭建一个高效的 Agent 工作体系，每一个步骤给你详细讲解。搞清楚原理，最后让 Agent 直接帮你搭建。</p>
+        <p><strong>评论区共识：</strong>第 1 步（任务简报写清目标与完成定义）最容易被低估，前期没写清后面自动化返工越快。</p>
+        <pre class="prompt-block">1. 建 brain/ 目录（AGENTS.md、me.md、voice.md、facts.md、decisions.md、taste.md、inbox.md 及子目录）
+2. 写 AGENTS.md 规则：开工前先读核心三文件，不删旧内容，新事实带日期，做不到直说
+3. 一次一问采访我（最多 20 问），填满核心文件
+4. 挑一件每周最不想干的活一起做一遍并存成 Skill
+5. 用 10 个历史样本建 PASS/FAIL 评测并跑通过率
+6. 列出 5 个喜欢和 5 个受不了的风格生成 taste.md
+7. 配置定时晨报（只起草不发送）与每晚复盘摘要</pre>
+      </div>
+    </details>
+  </template>
+
+  <template id="tpl-note-2"
+    data-title="2. 土豆姐强推的提示词，亲测好用"
+    data-url="https://www.xiaohongshu.com/explore/6b167bdf000000000901c878?xsec_token=ABEJyH2pp2BzHXFyYn_TGs0YOZTmps2BMnysrTPHwkReo%3D"
+    data-meta="ai-workflow">
+    <p class="tldr">
+      <strong>一句话结论：</strong>（演示占位内容）正式生成时，这里会填充从图文正文与配图提取的真实要点和完整提示词。
+    </p>
+    <div class="section-label">核心要点（占位示例）</div>
+    <ol class="key-points">
+      <li>
+        <div class="point-head">
+          <span class="point-num">1</span>
+          <span class="point-title">提示词适用场景与核心结构</span>
+          <span class="point-time">图 1–2</span>
+        </div>
+        <p class="point-desc">这里会列出原文拆解的提示词段落、变量占位符与实测前后对比。</p>
+      </li>
+    </ol>
+    <div class="practice-box">
+      <div class="section-label">动手任务（约 15 分钟）</div>
+      <label class="task-item">
+        <input type="checkbox" data-task-id="note-2-task-1">
+        <span>把这条提示词套用到你当前的一个实际任务里试跑一次，记录输出差异。</span>
+      </label>
+    </div>
+  </template>
+
+  <template id="tpl-note-3"
+    data-title="3. 怎么让AI真的用上design system？"
+    data-url="https://www.xiaohongshu.com/explore/69ab867100000000150392f3?xsec_token=ABVrH7lhuqrvbhAf4OSPIuo0Eu2Up72AK3XKlNVscv0bI%3D"
+    data-meta="design-system">
+    <p class="tldr">
+      <strong>一句话结论：</strong>（演示占位内容）正式生成时，这里会填充如何把 Design System 规范和组件接入 AI 工作流的完整拆解。
+    </p>
+    <div class="section-label">核心要点（占位示例）</div>
+    <ol class="key-points">
+      <li>
+        <div class="point-head">
+          <span class="point-num">1</span>
+          <span class="point-title">为什么 AI 容易忽略现有组件库</span>
+          <span class="point-time">正文</span>
+        </div>
+        <p class="point-desc">这里会展示组件清单暴露、Token 约束与提示词/Skill 配合方式。</p>
+      </li>
+    </ol>
+    <div class="practice-box">
+      <div class="section-label">动手任务（约 15 分钟）</div>
+      <label class="task-item">
+        <input type="checkbox" data-task-id="note-3-task-1">
+        <span>在当前项目的 <code>design.md</code> 里补充组件选用约束，让 AI 生成一个小页面验证命中率。</span>
+      </label>
+    </div>
+  </template>
+
+  <script>
+    (function bootstrapReportModal() {
+      const reportId = document.body.dataset.reportId || "default";
+      const storageKey = "learn-bookmarks:" + reportId;
+      const dialog = document.getElementById("noteModal");
+      const modalTitle = document.getElementById("modalTitle");
+      const modalMeta = document.getElementById("modalMeta");
+      const modalSourceLink = document.getElementById("modalSourceLink");
+      const modalBody = document.getElementById("modalBody");
+      const modalCloseBtn = document.getElementById("modalCloseBtn");
+
+      let savedTasks = {};
+      try {
+        savedTasks = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      } catch {
+        savedTasks = {};
+      }
+
+      function persistState() {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(savedTasks));
+        } catch {
+          // Ignore storage errors under restricted file:// origins.
+        }
+      }
+
+      function bindCardCompletedCheckboxes() {
+        document.querySelectorAll('input[type="checkbox"][data-completed-card]').forEach((checkbox) => {
+          const cardId = checkbox.dataset.completedCard;
+          const card = checkbox.closest("article.note-card");
+          const key = "card:" + cardId;
+          const isDone = Boolean(savedTasks[key]);
+          checkbox.checked = isDone;
+          if (card) card.classList.toggle("is-completed", isDone);
+
+          checkbox.addEventListener("change", () => {
+            savedTasks[key] = checkbox.checked;
+            if (card) card.classList.toggle("is-completed", checkbox.checked);
+            persistState();
+          });
+        });
+      }
+
+      function bindModalCheckboxes() {
+        modalBody.querySelectorAll('input[type="checkbox"][data-task-id]').forEach((checkbox) => {
+          const id = checkbox.dataset.taskId;
+          checkbox.checked = Boolean(savedTasks[id]);
+          checkbox.addEventListener("change", () => {
+            savedTasks[id] = checkbox.checked;
+            persistState();
+          });
+        });
+      }
+
+      function openNoteModal(templateId) {
+        const template = document.getElementById(templateId);
+        if (!template) return;
+
+        modalTitle.textContent = template.dataset.title || "";
+        modalSourceLink.href = template.dataset.url || "#";
+        modalMeta.innerHTML = "";
+        (template.dataset.meta || "").split("|").filter(Boolean).forEach((label) => {
+          const pill = document.createElement("span");
+          pill.className = "pill";
+          pill.textContent = label;
+          modalMeta.appendChild(pill);
+        });
+
+        modalBody.innerHTML = "";
+        modalBody.appendChild(template.content.cloneNode(true));
+        modalBody.scrollTop = 0;
+        bindModalCheckboxes();
+        dialog.showModal();
+      }
+
+      document.querySelectorAll("[data-open-modal]").forEach((button) => {
+        button.addEventListener("click", () => openNoteModal(button.dataset.openModal));
+      });
+
+      modalCloseBtn.addEventListener("click", () => dialog.close());
+
+      // Fallback for browsers without native closedby="any" (e.g. Safari)
+      if (!("closedBy" in HTMLDialogElement.prototype)) {
+        dialog.addEventListener("click", (event) => {
+          if (event.target !== dialog) return;
+          const rect = dialog.getBoundingClientRect();
+          const inside =
+            rect.top <= event.clientY &&
+            event.clientY <= rect.top + rect.height &&
+            rect.left <= event.clientX &&
+            event.clientX <= rect.left + rect.width;
+          if (!inside) dialog.close();
+        });
+      }
+      function buildCategoryFilter() {
+        const filterBar = document.getElementById("categoryFilterBar");
+        const cards = Array.from(document.querySelectorAll("article.note-card"));
+        if (!filterBar || cards.length === 0) return;
+
+        const counts = new Map();
+        cards.forEach((card) => {
+          const category = card.dataset.category || "general";
+          counts.set(category, (counts.get(category) || 0) + 1);
+        });
+
+        const categories = [["all", cards.length], ...counts.entries()];
+
+        function applyFilter(activeCategory) {
+          filterBar.querySelectorAll(".filter-btn").forEach((btn) => {
+            btn.setAttribute("aria-pressed", String(btn.dataset.filter === activeCategory));
+          });
+          cards.forEach((card) => {
+            const matches = activeCategory === "all" || card.dataset.category === activeCategory;
+            card.hidden = !matches;
+          });
+        }
+
+        categories.forEach(([category, count]) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "filter-btn";
+          button.dataset.filter = category;
+          button.setAttribute("aria-pressed", String(category === "all"));
+          button.textContent = (category === "all" ? "All" : category) + " (" + count + ")";
+          button.addEventListener("click", () => applyFilter(category));
+          filterBar.appendChild(button);
+        });
+      }
+
+      buildCategoryFilter();
+      bindCardCompletedCheckboxes();
+    })();
+  </script>
+</body>
+</html>

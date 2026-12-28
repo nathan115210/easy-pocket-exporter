@@ -1,0 +1,28 @@
+{
+  "name": "easy-pocket-exporter",
+  "version": "0.1.0",
+  "description": "Export saved bookmarks from social media platforms into a unified local knowledge base and searchable dashboard.",
+  "private": true,
+  "files": [
+    "src/**/*.ts",
+    "tsconfig.json",
+    "exporters/*/manifest.json",
+    "exporters/*/README.md",
+    "exporters/rednote/screenshot.png",
+    "skills/learn-bookmarks/*.md",
+    "skills/learn-bookmarks/scripts/*.mjs",
+    "skills/learn-bookmarks/references/report-template.html"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test skills/learn-bookmarks/scripts/content-store.test.mjs",
+    "render": "node skills/learn-bookmarks/scripts/content-store.mjs render",
+    "serve": "node skills/learn-bookmarks/scripts/content-store.mjs serve"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "typescript": "^7.1.2"
+  }
+}
