@@ -17,6 +17,17 @@ Helper script: `scripts/content-store.mjs` (Node.js, zero dependencies).
 Single local database file: `skills/learn-bookmarks/data/content.json` (inside the skill
 folder; override with `--file <path>`).
 
+## Default invocation
+
+When invoked as `/learn-bookmarks` or by name alone, start or resume the scan immediately. An explicit import, search, topic, or item count takes precedence.
+
+For a continuous run on a host with native ongoing goals, activate or reuse its ongoing goal for this scan when authorized. Keep the goal open across individual saves and skips. On other hosts, perform the loop with successive tool calls in this turn.
+
+1. Read the local store and select unread notes with no saved detail in store order. If the store is missing and a source export exists, import it using step 1 below.
+2. Follow the deep-dive workflow for each note. Save each completed note before moving on. At 30 items, start the next batch automatically. Start with `next-unread`. Each successful save returns `next_unread`: immediately open that target as the next tool action. Report individual progress only as an intermediate update.
+3. If one link still fails after the navigation checks, leave it unread, skip its ID for the rest of this run, and run `next-unread --after <failed-note-id>` and immediately open the returned target. A null result ends the pass. Report skipped IDs when the run ends.
+4. Continue until the user stops the scan, no eligible notes remain, the host ends execution, or a blocker prevents further scanning. Stop on login, CAPTCHA, or rate limits. Check available browser connections before reporting that none is usable. If saving fails, preserve the current position and report the error. The next invocation resumes from the saved store.
+
 ## Workflow
 
 ### 1. Import & Triage (local only, no network)
@@ -67,6 +78,7 @@ demand.
 1. **Read actual content**:
    - If the current AI tool has browser capability, open the item's URL (preserving
      `?xsec_token=...` when present).
+   - For Codex and Antigravity connection steps, see [Browser setup for reading notes](README.md#browser-setup-for-reading-notes). Verify the destination note ID and readable content before saving each item. If the previous note is still visible, follow the tab and navigation checks in the guide. Empty comments alone do not block scanning.
    - For `normal` (image/text) notes: extract full post copy, hashtags, pinned/author
      comments, and read text inside key carousel images when copy is brief.
    - For `video` notes: extract full caption, pinned/author comments, and visible on-screen
@@ -76,6 +88,7 @@ demand.
    - If the current AI tool has no browser capability, give the user the direct URL and
      summarize from text/screenshots the user pastes back.
 2. **Save structured deep-dive directly to `content.json`**:
+   - Supply `observed_note_id` from the opened note and `original_copy` from its actual body, image text or visible captions. A loading message, a description of a failed read, or text from the previous note is invalid. If either piece of evidence is unavailable, skip this item without writing. Use the helper from this skill directory for every scan command. If the store is elsewhere, pass the same absolute `--file` on every command.
    - Save each deep-dived note into `skills/learn-bookmarks/data/content.json` using
      `save-detail` (fields: optional `duration`, `tldr`, `points_heading`, `points[]` with
      `title`/`time`/`desc`/`bullets[]`, `practice`, `original_copy`, `comments_summary`,

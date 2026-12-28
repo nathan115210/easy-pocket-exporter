@@ -37,16 +37,12 @@ HTML Dashboard (report/index.html)
 
 ## Prompt Examples
 
-Shortest prompts to scan bookmarks from a data source JSON (`skills/learn-bookmarks/data/source.json`) into `skills/learn-bookmarks/data/content.json`:
+Start or resume scanning unread bookmarks:
 
-- **Scan a batch from `source.json` into `content.json`**:
-  ```text
-  Use learn-bookmarks to scan 10 unread bookmarks from skills/learn-bookmarks/data/source.json into skills/learn-bookmarks/data/content.json.
-  ```
-- **Continuous scan (until done or rate-limited)**:
-  ```text
-  /goal Use learn-bookmarks to keep scanning unread bookmarks from skills/learn-bookmarks/data/source.json into skills/learn-bookmarks/data/content.json until stopped or rate-limited.
-  ```
+```text
+/learn-bookmarks
+```
+
 - **Import only (merge a new source JSON without scanning)**:
   ```text
   Use learn-bookmarks to import skills/learn-bookmarks/data/source.json into skills/learn-bookmarks/data/content.json as rednote.

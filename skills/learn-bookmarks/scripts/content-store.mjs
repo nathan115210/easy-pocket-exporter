@@ -435,6 +435,14 @@ export function importBookmarks({ inputFile, platform = null, contentFile = DEFA
   };
 }
 
+function nextUnreadBookmark(items, afterId) {
+  const bookmarks = Object.values(items);
+  if (afterId && !Object.hasOwn(items, afterId)) throw new Error("Unknown scan cursor");
+  const start = afterId ? bookmarks.findIndex(item => item.id === afterId) + 1 : 0;
+  const next = bookmarks.slice(start).find(item => item.status === "unread" && !item.detail);
+  return next ? { id: next.id, url: next.url } : null;
+}
+
 export function saveItemDetail({
   noteId,
   detail,
@@ -459,6 +467,10 @@ export function saveItemDetail({
     throw new Error(`Note not found in ${contentFile}: ${noteId}`);
   }
 
+  const body = typeof detail.original_copy === "string" ? detail.original_copy.trim() : "";
+  if (detail.observed_note_id !== noteId || !body || body === existing.title?.trim()) {
+    throw new Error("Missing matching body evidence. Leave this note unread and use next-unread --after <note-id>.");
+  }
   existing.detail = { ...detail, id: noteId };
   if (status) {
     existing.status = status;
@@ -480,6 +492,7 @@ export function saveItemDetail({
     id: noteId,
     status: existing.status,
     category: existing.category,
+    next_unread: nextUnreadBookmark(storeData.items, noteId),
     has_detail: true
   };
 }
@@ -512,6 +525,9 @@ export function markItems({
       continue;
     }
 
+    if (status === "done" && !existing.detail) {
+      throw new Error("Save verified detail before marking a bookmark done.");
+    }
     if (status) {
       existing.status = status;
     }
@@ -857,6 +873,11 @@ function runCli() {
     return;
   }
 
+  if (command === "next-unread") {
+    console.log(JSON.stringify(nextUnreadBookmark(loadContentStore(contentFile).items, flags.after)));
+    return;
+  }
+
   if (command === "save-detail") {
     const [noteId, detailPath] = positionals;
     let detail;
@@ -949,7 +970,7 @@ function runCli() {
   }
 
   console.error(
-    "Usage: content-store.mjs <import|save-detail|query|mark|delete|stats|sync-legacy|render|serve> [args] [--file <content.json>]"
+    "Usage: content-store.mjs <import|next-unread|save-detail|query|mark|delete|stats|sync-legacy|render|serve> [args] [--file <content.json>]"
   );
   process.exitCode = 1;
 }
