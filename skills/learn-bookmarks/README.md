@@ -93,10 +93,10 @@ node skills/learn-bookmarks/scripts/content-store.mjs query <keywords...> --plat
 node skills/learn-bookmarks/scripts/content-store.mjs next-unread --after <note-id>
 
 # Save detail with observed_note_id and original_copy from the opened note. The result includes next_unread.
-node skills/learn-bookmarks/scripts/content-store.mjs save-detail <note-id> --json '<detail-json>' --status done --category ai-workflow --note "<short takeaway>"
+node skills/learn-bookmarks/scripts/content-store.mjs save-detail <note-id> --json '<detail-json>' --category ai-workflow --note "<short takeaway>"
 
 # Update status or category
-node skills/learn-bookmarks/scripts/content-store.mjs mark <note-id> --status done --category <category>
+node skills/learn-bookmarks/scripts/content-store.mjs mark <note-id> --status picked --category <category>
 
 # Delete one or more items from content.json
 node skills/learn-bookmarks/scripts/content-store.mjs delete <note-id...>
@@ -105,8 +105,11 @@ node skills/learn-bookmarks/scripts/content-store.mjs delete <note-id...>
 node skills/learn-bookmarks/scripts/content-store.mjs render
 node skills/learn-bookmarks/scripts/render-html.mjs
 
-# Start the local dashboard server (enables direct Delete button writes to content.json)
+# Start the local dashboard server (lets the Completed checkbox and Delete button write to content.json)
 node skills/learn-bookmarks/scripts/content-store.mjs serve --port 4173
+
+# From a git worktree, which has no data of its own: serve the main checkout's content.json
+npm run serve:main
 
 # Run unit tests
 node --test skills/learn-bookmarks/scripts/content-store.test.mjs

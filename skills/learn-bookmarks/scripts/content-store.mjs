@@ -14,6 +14,7 @@ export const DEFAULT_DATA_DIR = path.join(SKILL_DIR, "data");
 export const DEFAULT_CONTENT_FILE = path.join(DEFAULT_DATA_DIR, "content.json");
 export const DEFAULT_REPORT_FILE = path.join(PROJECT_ROOT, "report", "index.html");
 export const DEFAULT_LEGACY_DIR = path.join(os.homedir(), ".learn-bookmarks");
+const MAX_PATCH_BYTES = 1024;
 const VALID_STATUSES = new Set(["unread", "picked", "done", "archived"]);
 
 const CATEGORY_RULES = [
@@ -446,7 +447,6 @@ function nextUnreadBookmark(items, afterId) {
 export function saveItemDetail({
   noteId,
   detail,
-  status = null,
   category = null,
   takeaway = undefined,
   contentFile = DEFAULT_CONTENT_FILE
@@ -456,9 +456,6 @@ export function saveItemDetail({
   }
   if (!detail || typeof detail !== "object" || Array.isArray(detail)) {
     throw new Error("detail must be a JSON object.");
-  }
-  if (status && !VALID_STATUSES.has(status)) {
-    throw new Error(`--status must be one of: ${Array.from(VALID_STATUSES).join(", ")}`);
   }
 
   const storeData = loadContentStore(contentFile);
@@ -472,9 +469,6 @@ export function saveItemDetail({
     throw new Error("Missing matching body evidence. Leave this note unread and use next-unread --after <note-id>.");
   }
   existing.detail = { ...detail, id: noteId };
-  if (status) {
-    existing.status = status;
-  }
   if (category) {
     const normalizedCategory = category.trim().toLowerCase();
     existing.category = normalizedCategory;
@@ -548,6 +542,20 @@ export function markItems({
   }
 
   return { content_file: contentFile, updated: updatedIds, missing: missingIds, status, category };
+}
+
+// The dashboard checkbox is the user's own click, so it needs no scanned detail.
+export function setCompleted({ noteId, completed, contentFile = DEFAULT_CONTENT_FILE }) {
+  const storeData = loadContentStore(contentFile);
+  if (!Object.hasOwn(storeData.items, noteId)) {
+    return null;
+  }
+
+  const existing = storeData.items[noteId];
+  existing.status = completed ? "done" : "unread";
+  existing.updated_at = new Date().toISOString();
+  saveContentStore(contentFile, storeData);
+  return { id: noteId, status: existing.status };
 }
 
 export function deleteItems({ noteIds, contentFile = DEFAULT_CONTENT_FILE }) {
@@ -754,6 +762,81 @@ function isAllowedLocalOrigin(origin) {
   return /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin);
 }
 
+function sendJson(res, statusCode, body) {
+  res.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(body));
+}
+
+function handleDelete(res, noteId, contentFile) {
+  const result = deleteItems({ noteIds: [noteId], contentFile });
+  if (result.deleted.length === 0) {
+    sendJson(res, 404, { error: "Note not found", id: noteId });
+    return;
+  }
+  sendJson(res, 200, result);
+}
+
+async function handlePatch(req, res, noteId, contentFile) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size <= MAX_PATCH_BYTES) chunks.push(chunk);
+  }
+  if (size > MAX_PATCH_BYTES) {
+    sendJson(res, 413, { error: "Request body too large" });
+    return;
+  }
+
+  let completed;
+  try {
+    completed = JSON.parse(Buffer.concat(chunks).toString("utf8"))?.completed;
+  } catch {
+    sendJson(res, 400, { error: "Invalid JSON body" });
+    return;
+  }
+  if (typeof completed !== "boolean") {
+    sendJson(res, 400, { error: "completed must be true or false" });
+    return;
+  }
+
+  const result = setCompleted({ noteId, completed, contentFile });
+  if (!result) {
+    sendJson(res, 404, { error: "Note not found", id: noteId });
+    return;
+  }
+  sendJson(res, 200, result);
+}
+
+async function handleItemRequest(req, res, rawId, contentFile) {
+  if (!isAllowedLocalOrigin(req.headers.origin)) {
+    sendJson(res, 403, { error: "Forbidden origin" });
+    return;
+  }
+
+  let noteId = "";
+  try {
+    noteId = decodeURIComponent(rawId).trim();
+  } catch {
+    sendJson(res, 400, { error: "Invalid note ID encoding" });
+    return;
+  }
+  if (!noteId || noteId.includes("/")) {
+    sendJson(res, 400, { error: "Invalid note ID" });
+    return;
+  }
+
+  try {
+    if (req.method === "DELETE") {
+      handleDelete(res, noteId, contentFile);
+    } else {
+      await handlePatch(req, res, noteId, contentFile);
+    }
+  } catch (error) {
+    sendJson(res, 500, { error: error.message });
+  }
+}
+
 function watchSource(server, contentFile) {
   const inputFile = path.join(path.dirname(contentFile), "source.json");
   if (path.resolve(contentFile) === path.resolve(inputFile)) {
@@ -811,43 +894,8 @@ export function createReportServer({
       return;
     }
 
-    if (req.method === "DELETE" && requestUrl.pathname.startsWith("/api/items/")) {
-      if (!isAllowedLocalOrigin(req.headers.origin)) {
-        res.writeHead(403, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ error: "Forbidden origin" }));
-        return;
-      }
-
-      const rawId = requestUrl.pathname.slice("/api/items/".length);
-      let noteId = "";
-      try {
-        noteId = decodeURIComponent(rawId).trim();
-      } catch {
-        res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ error: "Invalid note ID encoding" }));
-        return;
-      }
-
-      if (!noteId || noteId.includes("/")) {
-        res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ error: "Invalid note ID" }));
-        return;
-      }
-
-      try {
-        const result = deleteItems({ noteIds: [noteId], contentFile });
-        if (result.deleted.length === 0) {
-          res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
-          res.end(JSON.stringify({ error: "Note not found", id: noteId }));
-          return;
-        }
-
-        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify(result));
-      } catch (error) {
-        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ error: error.message }));
-      }
+    if ((req.method === "DELETE" || req.method === "PATCH") && requestUrl.pathname.startsWith("/api/items/")) {
+      handleItemRequest(req, res, requestUrl.pathname.slice("/api/items/".length), contentFile);
       return;
     }
 
@@ -879,6 +927,9 @@ function runCli() {
   }
 
   if (command === "save-detail") {
+    if (flags.status !== undefined) {
+      throw new Error("save-detail does not accept --status: only the user marks a bookmark done.");
+    }
     const [noteId, detailPath] = positionals;
     let detail;
     if (typeof flags.json === "string") {
@@ -892,7 +943,6 @@ function runCli() {
     const result = saveItemDetail({
       noteId,
       detail,
-      status: typeof flags.status === "string" ? flags.status : null,
       category: typeof flags.category === "string" ? flags.category : null,
       takeaway: typeof flags.note === "string" ? flags.note : undefined,
       contentFile
