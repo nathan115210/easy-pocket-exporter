@@ -2,11 +2,10 @@
 name: learn-bookmarks
 description: >
   Turn exported social-media bookmark JSON files into an on-demand learning index:
-  triage and deduplicate by title without scraping every post, pick 3–5 relevant items
-  for the user's current project or question, and selectively deep-dive 1–3 items with
-  a short hands-on practice task. Use when the user asks to import bookmarks, find
+  triage and deduplicate by title, then deep-dive unread bookmarks in batches of up to
+  30 items with short hands-on practice tasks. Use when the user asks to import bookmarks, find
   saved notes for a topic, or study from exported favorites (e.g. "import bookmarks",
-  "find saved notes", "learn-bookmarks"). Not for bulk-scraping entire bookmark lists.
+  "find saved notes", "learn-bookmarks").
 ---
 
 # learn-bookmarks
@@ -57,9 +56,10 @@ When the user asks what to learn for a concrete project, bug, or topic:
    author, likes, category, and one line on why it fits their current task.
 3. Stop and let the user pick **1–3 items** to deep-dive (or open the video directly).
 
-### 3. Selective Deep-Dive & Practice (one-by-one loop, JSON only)
+### 3. Deep-Dive & Practice (batches of up to 30, JSON only)
 
-Process selected notes **one at a time** (read 1 note → immediately write its structured
+Process unread notes in batches of up to **30**. Within each batch, process notes
+**one at a time** (read 1 note → immediately write its structured
 `detail` into `skills/learn-bookmarks/data/content.json`). **Do not render or touch
 `report/index.html` during scanning** — HTML rendering is decoupled and run separately on
 demand.
