@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
 import {
   createReportServer,
@@ -50,11 +52,11 @@ test("import deduplicates by note_id and preserves existing progress and detail"
     saveItemDetail({
       noteId: "note-1",
       detail: { observed_note_id: "note-1", original_copy: "A detail from the body", tldr: "Core summary", points: [{ title: "Point 1", desc: "Details" }] },
-      status: "done",
       category: "custom-ai",
       takeaway: "Tried in project",
       contentFile
     });
+    markItems({ noteIds: ["note-1"], status: "done", contentFile });
 
     fs.writeFileSync(
       secondExport,
@@ -117,7 +119,7 @@ test("scan rejects unverified notes and returns the next bookmark after saving",
   }))));
   importBookmarks({ inputFile, contentFile, platform: "rednote" });
   const before = fs.readFileSync(contentFile, "utf8");
-  const save = detail => saveItemDetail({ noteId: "a", status: "done", contentFile, detail });
+  const save = detail => saveItemDetail({ noteId: "a", contentFile, detail });
   for (const detail of [{ tldr: "Guess" }, { observed_note_id: "b", original_copy: "Body" },
     { observed_note_id: "a", original_copy: "Title a" }]) {
     assert.throws(() => save(detail), /body evidence/);
@@ -126,6 +128,7 @@ test("scan rejects unverified notes and returns the next bookmark after saving",
   assert.equal(fs.readFileSync(contentFile, "utf8"), before);
   const saved = save({ observed_note_id: "a", original_copy: "Visible body text", tldr: "Summary" });
   assert.equal(saved.next_unread.id, "b");
+  assert.equal(loadContentStore(contentFile).items.a.status, "unread");
 });
 
 test("mark and delete update content.json without leaving orphaned records", () => {
@@ -353,4 +356,51 @@ test("createReportServer serves dynamic /api/content, deletes from content.json,
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
+});
+
+test("save-detail refuses --status so a scan cannot mark a bookmark done", (t) => {
+  const directory = makeTempDir();
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const contentFile = path.join(directory, "content.json");
+  const inputFile = path.join(directory, "export.json");
+  fs.writeFileSync(inputFile, JSON.stringify([{ note_id: "a", title: "Title a" }]));
+  importBookmarks({ inputFile, contentFile });
+  const before = fs.readFileSync(contentFile, "utf8");
+  const detail = JSON.stringify({ observed_note_id: "a", original_copy: "Visible body text" });
+  const script = fileURLToPath(new URL("./content-store.mjs", import.meta.url));
+
+  const result = spawnSync(process.execPath, [script, "save-detail", "a", "--json", detail, "--status", "done", "--file", contentFile], { encoding: "utf8" });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /does not accept --status/);
+  assert.equal(fs.readFileSync(contentFile, "utf8"), before);
+});
+
+test("PATCH /api/items saves the completed checkbox to content.json and rejects bad requests", async (t) => {
+  const directory = makeTempDir();
+  const contentFile = path.join(directory, "content.json");
+  const inputFile = path.join(directory, "export.json");
+  fs.writeFileSync(inputFile, JSON.stringify([{ note_id: "p1", title: "Not scanned yet" }]));
+  importBookmarks({ inputFile, contentFile });
+  const server = createReportServer({ contentFile });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const patch = (id, body, origin = baseUrl) =>
+    fetch(`${baseUrl}/api/items/${id}`, { method: "PATCH", headers: { Origin: origin }, body });
+  const status = () => loadContentStore(contentFile).items.p1.status;
+
+  assert.equal((await patch("p1", '{"completed":true}')).status, 200);
+  assert.equal(status(), "done");
+  assert.equal((await patch("p1", '{"completed":false}')).status, 200);
+  assert.equal(status(), "unread");
+  assert.equal((await patch("p1", '{"completed":true}', "https://evil.example")).status, 403);
+  assert.equal((await patch("p1", '{"completed":"yes"}')).status, 400);
+  assert.equal((await patch("p1", "not json")).status, 400);
+  assert.equal((await patch("p1", " ".repeat(2000))).status, 413);
+  assert.equal((await patch("missing", '{"completed":true}')).status, 404);
+  assert.equal(status(), "unread");
 });
