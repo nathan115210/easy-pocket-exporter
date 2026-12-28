@@ -32,37 +32,44 @@ skills/learn-bookmarks/
 2. **Checking Scan Progress**: Inspect each item's `detail` field in `content.json` — `null` means not scanned yet; a non-null object means deep-dive content is saved.
 3. **Decoupled HTML Rendering**: Scanning never rewrites `report/index.html`. Render HTML manually or via prompt whenever you want to view the updated dashboard.
 
+## Browser setup for reading notes
+
+### Codex desktop with Google Chrome
+
+1. Open the Chrome profile where you use RedNote (小红书). Install OpenAI’s **ChatGPT** extension in that profile. [Chrome Web Store listing](https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg)
+2. In the ChatGPT desktop app, open **Settings → Computer Use → Google Chrome**. Follow the plugin setup if prompted. Confirm Chrome shows **Manage** and its toggle is on. [OpenAI setup guide](https://learn.chatgpt.com/docs/chrome-extension)
+3. Start a Codex chat with computer access. Select **@Chrome** from the mention menu and give it the one-note check below.
+
+### Antigravity
+
+- **App with a built-in browser** — Open the side-panel browser and sign in to RedNote there. It has its own cookies. Give the agent the one-note check in that session. [Browser profiles](https://antigravity.google/docs/ide/separate-chrome-profile/)
+- **IDE, CLI, or App showing “Requires Google Chrome”** — Use a local workspace with Node.js (`npx` on your path) and Chrome 144 or later. Open the signed-in Chrome profile, visit `chrome://inspect/#remote-debugging`, and enable **Allow remote debugging for this browser instance**. In Antigravity, type `/browser` followed by the check below. Approve Chrome’s connection prompt within 60 seconds. [Google setup guide](https://antigravity.google/docs/browser/)
+
+### Verify one note before scanning
+
+> Open the first unread RedNote URL from content.json, including its original query string. Report the note ID shown by the destination URL and one specific detail you can read in the body, carousel image, or visible video caption. Leave the file untouched during this check.
+
+Compare the destination note ID with the selected bookmark and check the detail against the page. A title alone cannot establish that the body loaded. If login, CAPTCHA, or a rate limit blocks access, stop and report the visible message.
+
+During a requested batch, open each bookmark’s own saved URL, preserving any `xsec_token`. If the previous note stays on screen, check whether navigation opened another tab. If needed, open the target URL in a fresh tab in the same connected browser and check its ID and body again before saving. An empty comments section is a valid observation. If navigation still fails, leave that item unread and report the expected and observed IDs, navigation error if available, and completed count.
+
 ## Common Prompts
 
-### 1. Scan a Small Batch (Recommended for Daily Use)
+### Start or resume scanning
 
 ```text
-Use learn-bookmarks to scan 10 unread notes from skills/learn-bookmarks/data/source.json into skills/learn-bookmarks/data/content.json. Do not touch HTML.
+/learn-bookmarks
 ```
 
-Prioritize a specific category (e.g., `ai-workflow`, `fullstack-ts-db`, `design-system`):
+Each completed note is saved immediately. The next batch starts automatically after 30 notes. To limit a run, include the desired count in your request.
 
-```text
-Use learn-bookmarks to scan 10 unread notes from skills/learn-bookmarks/data/source.json into skills/learn-bookmarks/data/content.json, prioritizing the ai-workflow category. Do not touch HTML.
-```
-
-### 2. Continuous Scan (Run Until Context/Quota Runs Out)
-
-Start a new conversation with `/goal`:
-
-```text
-/goal Use learn-bookmarks to scan unread notes (where detail is null) from skills/learn-bookmarks/data/source.json into skills/learn-bookmarks/data/content.json one by one. Keep going without pausing to ask, do not touch HTML, and stop only if blocked by login, CAPTCHA, or rate limits (then report how many were completed).
-```
-
-> Note: Continuous browsing may trigger platform login walls, CAPTCHAs, or rate limits. The agent will stop immediately and report progress rather than attempting to bypass bot checks.
-
-### 3. Search Saved Bookmarks by Topic
+### Search Saved Bookmarks by Topic
 
 ```text
 Use learn-bookmarks to find saved notes about <topic>.
 ```
 
-### 4. Render the HTML Report on Demand
+### Render the HTML Report on Demand
 
 Via prompt:
 
@@ -82,7 +89,10 @@ node skills/learn-bookmarks/scripts/content-store.mjs stats
 # Query items by keywords, platform, and/or category
 node skills/learn-bookmarks/scripts/content-store.mjs query <keywords...> --platform rednote --category ai-workflow --limit 5
 
-# Save structured deep-dive detail for one note (updates content.json only)
+# Find the next unread bookmark after a skipped note
+node skills/learn-bookmarks/scripts/content-store.mjs next-unread --after <note-id>
+
+# Save detail with observed_note_id and original_copy from the opened note. The result includes next_unread.
 node skills/learn-bookmarks/scripts/content-store.mjs save-detail <note-id> --json '<detail-json>' --status done --category ai-workflow --note "<short takeaway>"
 
 # Update status or category
