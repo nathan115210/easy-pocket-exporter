@@ -95,14 +95,17 @@ demand.
      `prompt`):
 
      ```bash
-     node <skill-dir>/scripts/content-store.mjs save-detail <note-id> --json '<detail-json>' --status done --category <category> --note "<short takeaway>"
+     node <skill-dir>/scripts/content-store.mjs save-detail <note-id> --json '<detail-json>' --category <category> --note "<short takeaway>"
      ```
 
      (Or pass a temporary detail JSON file path instead of `--json`.)
+   Scanning never changes `status`: a scanned note stays `unread` and its saved `detail`
+   shows that it was scanned. Only the user marks a note `done`, with the **Completed**
+   checkbox in the dashboard or by asking for it.
 3. **Update progress, categories, or delete items** in `content.json`:
 
    ```bash
-   node <skill-dir>/scripts/content-store.mjs mark <note-id> --status done --category <category> --note "<short takeaway>"
+   node <skill-dir>/scripts/content-store.mjs mark <note-id> --status picked --category <category> --note "<short takeaway>"
    node <skill-dir>/scripts/content-store.mjs delete <note-id>
    ```
 

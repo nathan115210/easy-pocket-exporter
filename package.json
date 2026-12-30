@@ -19,7 +19,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test skills/learn-bookmarks/scripts/content-store.test.mjs",
     "render": "node skills/learn-bookmarks/scripts/content-store.mjs render",
-    "serve": "node skills/learn-bookmarks/scripts/content-store.mjs serve"
+    "serve": "node skills/learn-bookmarks/scripts/content-store.mjs serve",
+    "serve:main": "node skills/learn-bookmarks/scripts/content-store.mjs serve --file \"$(git rev-parse --path-format=absolute --git-common-dir)/../skills/learn-bookmarks/data/content.json\""
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",
