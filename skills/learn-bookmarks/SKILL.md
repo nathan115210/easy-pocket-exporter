@@ -17,6 +17,13 @@ Helper script: `scripts/content-store.mjs` (Node.js, zero dependencies).
 Single local database file: `skills/learn-bookmarks/data/content.json` (inside the skill
 folder; override with `--file <path>`).
 
+## Store location when scanning (required)
+
+`content.json` is not tracked by git, so changes made in a worktree copy are invisible and easy to lose. When running a scan (or any command that writes `content.json`), always update the **main checkout's** file, never a worktree's copy:
+
+- Main checkout store: the first entry of `git worktree list` + `/skills/learn-bookmarks/data/content.json` (e.g. `/Users/hongyuzhao/dev/easy-pocket-exporter/skills/learn-bookmarks/data/content.json`).
+- If running from a worktree, pass that absolute path with `--file <path>` on every `content-store.mjs` command. Do not create or edit a `content.json` inside the worktree.
+
 ## Default invocation
 
 When invoked as `/learn-bookmarks` or by name alone, start or resume the scan immediately. An explicit import, search, topic, or item count takes precedence.
