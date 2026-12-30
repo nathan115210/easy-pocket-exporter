@@ -49,7 +49,7 @@ test("import deduplicates by note_id and preserves existing progress and detail"
 
     saveItemDetail({
       noteId: "note-1",
-      detail: { tldr: "Core summary", points: [{ title: "Point 1", desc: "Details" }] },
+      detail: { observed_note_id: "note-1", original_copy: "A detail from the body", tldr: "Core summary", points: [{ title: "Point 1", desc: "Details" }] },
       status: "done",
       category: "custom-ai",
       takeaway: "Tried in project",
@@ -105,6 +105,27 @@ test("import deduplicates by note_id and preserves existing progress and detail"
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
+});
+
+test("scan rejects unverified notes and returns the next bookmark after saving", (t) => {
+  const directory = makeTempDir();
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const contentFile = path.join(directory, "content.json");
+  const inputFile = path.join(directory, "export.json");
+  fs.writeFileSync(inputFile, JSON.stringify(["a", "b"].map(id => ({
+    note_id: id, title: "Title " + id, url: "https://example.com/" + id
+  }))));
+  importBookmarks({ inputFile, contentFile, platform: "rednote" });
+  const before = fs.readFileSync(contentFile, "utf8");
+  const save = detail => saveItemDetail({ noteId: "a", status: "done", contentFile, detail });
+  for (const detail of [{ tldr: "Guess" }, { observed_note_id: "b", original_copy: "Body" },
+    { observed_note_id: "a", original_copy: "Title a" }]) {
+    assert.throws(() => save(detail), /body evidence/);
+  }
+  assert.throws(() => markItems({ noteIds: ["a"], status: "done", contentFile }), /detail/);
+  assert.equal(fs.readFileSync(contentFile, "utf8"), before);
+  const saved = save({ observed_note_id: "a", original_copy: "Visible body text", tldr: "Summary" });
+  assert.equal(saved.next_unread.id, "b");
 });
 
 test("mark and delete update content.json without leaving orphaned records", () => {
