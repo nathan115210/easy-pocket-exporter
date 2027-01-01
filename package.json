@@ -16,6 +16,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test skills/learn-bookmarks/scripts/content-store.test.mjs",
     "render": "node skills/learn-bookmarks/scripts/content-store.mjs render",
@@ -23,7 +24,11 @@
     "serve:main": "node skills/learn-bookmarks/scripts/content-store.mjs serve --file \"$(git rev-parse --path-format=absolute --git-common-dir)/../skills/learn-bookmarks/data/content.json\""
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/chrome": "^0.3.10",
-    "typescript": "^7.1.2"
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.79.0"
   }
 }

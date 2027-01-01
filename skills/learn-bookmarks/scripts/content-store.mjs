@@ -279,7 +279,10 @@ function normalizePlatform(value, fallbackUrl) {
 }
 
 function stripUnusedFields(item) {
-  const { author: _author, liked_count: _likedCount, note_type: _noteType, ...rest } = item;
+  const rest = { ...item };
+  delete rest.author;
+  delete rest.liked_count;
+  delete rest.note_type;
   return rest;
 }
 
@@ -814,7 +817,7 @@ async function handleItemRequest(req, res, rawId, contentFile) {
     return;
   }
 
-  let noteId = "";
+  let noteId;
   try {
     noteId = decodeURIComponent(rawId).trim();
   } catch {
@@ -863,8 +866,7 @@ function watchSource(server, contentFile) {
 }
 
 export function createReportServer({
-  contentFile = DEFAULT_CONTENT_FILE,
-  outputFile = DEFAULT_REPORT_FILE
+  contentFile = DEFAULT_CONTENT_FILE
 } = {}) {
   const server = http.createServer((req, res) => {
     const requestUrl = new URL(req.url || "/", "http://127.0.0.1");
@@ -1008,8 +1010,7 @@ function runCli() {
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
       throw new Error("--port must be an integer between 0 and 65535.");
     }
-    const outputFile = expandHome(typeof flags.out === "string" ? flags.out : "", DEFAULT_REPORT_FILE);
-    const server = createReportServer({ contentFile, outputFile });
+    const server = createReportServer({ contentFile });
     server.listen(port, "127.0.0.1", () => {
       const address = server.address();
       const boundPort = typeof address === "object" && address ? address.port : port;

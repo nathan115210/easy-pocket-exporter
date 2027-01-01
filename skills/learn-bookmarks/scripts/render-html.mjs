@@ -36,8 +36,9 @@ function loadDetailsMap(storeDir) {
       if (id) {
         detailsById[id] = parsed;
       }
-    } catch {
+    } catch (error) {
       // Skip malformed detail files rather than aborting full render.
+      console.warn(`Skipped detail file ${fullPath}: ${error.message}`);
     }
   }
 
